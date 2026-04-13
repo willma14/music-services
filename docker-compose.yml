@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+
+  mysql-artist:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: artistdb
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-artist-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-album:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: albumdb
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-album-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  artist-service:
+    build: ./artist-service
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-artist:3306/artistdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpassword
+    depends_on:
+      mysql-artist:
+        condition: service_healthy
+
+  album-service:
+    build: ./album-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-album:3306/albumdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpassword
+      ARTIST_SERVICE_URL: http://artist-service:8080
+    depends_on:
+      mysql-artist:
+        condition: service_healthy
+      mysql-album:
+        condition: service_healthy
+      artist-service:
+        condition: service_started
+
+volumes:
+  mysql-artist-data:
+  mysql-album-data:

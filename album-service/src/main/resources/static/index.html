@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Service</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+        }
+        h2 {
+            color: #555;
+            margin-top: 40px;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 20px;
+            background-color: white;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #4CAF50;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .statusMessage {
+            margin-top: 10px;
+            padding: 10px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .status200 {
+            color: green;
+        }
+        .status304 {
+            color: orange;
+        }
+        .form-section {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-width: 400px;
+            display: inline-block;
+            vertical-align: top;
+            margin-right: 20px;
+        }
+        .form-section h3 {
+            margin-top: 0;
+        }
+        .form-section label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        .form-section input {
+            width: 95%;
+            padding: 8px;
+            margin-top: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .form-section button {
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Music Service</h1>
+
+    <!-- album part -->
+    <h2>Albums</h2>
+    <button onclick="fetchAlbums()">Refresh Albums</button>
+    <div id="albumStatus" class="statusMessage"></div>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Release Year</th>
+                <th>Artist ID</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="albumTableBody">
+        </tbody>
+    </table>
+
+    <div>
+        <div class="form-section">
+            <h3>Add New Album</h3>
+            <label>Title:</label>
+            <input type="text" id="addAlbumTitle">
+            <label>Release Year:</label>
+            <input type="number" id="addAlbumYear">
+            <label>Artist ID:</label>
+            <input type="number" id="addAlbumArtistId">
+            <button onclick="addAlbum()">Add Album</button>
+        </div>
+
+        <div class="form-section">
+            <h3>Edit Album</h3>
+            <label>Album ID:</label>
+            <input type="number" id="editAlbumId">
+            <label>New Title:</label>
+            <input type="text" id="editAlbumTitle">
+            <label>New Release Year:</label>
+            <input type="number" id="editAlbumYear">
+            <label>New Artist ID:</label>
+            <input type="number" id="editAlbumArtistId">
+            <button onclick="editAlbum()">Update Album</button>
+        </div>
+    </div>
+
+    <!-- artist part -->
+    <h2>Artists</h2>
+    <button onclick="fetchArtists()">Refresh Artists</button>
+    <div id="artistStatus" class="statusMessage"></div>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Genre</th>
+                <th>Country</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="artistTableBody">
+        </tbody>
+    </table>
+
+    <div>
+        <div class="form-section">
+            <h3>Add New Artist</h3>
+            <label>Name:</label>
+            <input type="text" id="addArtistName">
+            <label>Genre:</label>
+            <input type="text" id="addArtistGenre">
+            <label>Country:</label>
+            <input type="text" id="addArtistCountry">
+            <button onclick="addArtist()">Add Artist</button>
+        </div>
+
+        <div class="form-section">
+            <h3>Edit Artist</h3>
+            <label>Artist ID:</label>
+            <input type="number" id="editArtistId">
+            <label>New Name:</label>
+            <input type="text" id="editArtistName">
+            <label>New Genre:</label>
+            <input type="text" id="editArtistGenre">
+            <label>New Country:</label>
+            <input type="text" id="editArtistCountry">
+            <button onclick="editArtist()">Update Artist</button>
+        </div>
+    </div>
+
+    <script>
+        let albumETag = null;
+        let artistETag = null;
+
+        const ARTIST_URL = 'http://localhost:8080';
+
+        //album all functions
+        function fetchAlbums() {
+            const headers = { 'Accept': 'application/json' };
+            if (albumETag) {
+                headers['If-None-Match'] = albumETag;
+            }
+
+            fetch('/albums', { method: 'GET', headers: headers })
+            .then(response => {
+                const statusDiv = document.getElementById('albumStatus');
+                if (response.status === 200) {
+                    albumETag = response.headers.get('ETag');
+                    statusDiv.textContent = 'Status: 200 OK — Fresh data loaded';
+                    statusDiv.className = 'statusMessage status200';
+                    return response.json();
+                } else if (response.status === 304) {
+                    statusDiv.textContent = 'Status: 304 Not Modified — Using cached data';
+                    statusDiv.className = 'statusMessage status304';
+                    return null;
+                } else {
+                    statusDiv.textContent = 'Error: ' + response.status;
+                    return null;
+                }
+            })
+            .then(data => {
+                if (data) { buildAlbumTable(data); }
+            })
+            .catch(error => console.error('Error fetching albums:', error));
+        }
+
+        function buildAlbumTable(albums) {
+            const tbody = document.getElementById('albumTableBody');
+            tbody.innerHTML = '';
+            albums.forEach(album => {
+                const row = document.createElement('tr');
+                row.innerHTML =
+                    '<td>' + album.albumId + '</td>' +
+                    '<td>' + album.title + '</td>' +
+                    '<td>' + album.releaseYear + '</td>' +
+                    '<td>' + album.artistId + '</td>' +
+                    '<td><button onclick="populateAlbumEdit(' + album.albumId + ', \'' + album.title.replace(/'/g, "\\'") + '\', ' + album.releaseYear + ', ' + album.artistId + ')">Edit</button></td>';
+                tbody.appendChild(row);
+            });
+        }
+
+        function addAlbum() {
+            const title = document.getElementById('addAlbumTitle').value;
+            const releaseYear = parseInt(document.getElementById('addAlbumYear').value);
+            const artistId = parseInt(document.getElementById('addAlbumArtistId').value);
+
+            fetch('/albums', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title, releaseYear: releaseYear, artistId: artistId })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Album added:', data);
+                document.getElementById('addAlbumTitle').value = '';
+                document.getElementById('addAlbumYear').value = '';
+                document.getElementById('addAlbumArtistId').value = '';
+                albumETag = null;
+                fetchAlbums();
+            })
+            .catch(error => console.error('Error adding album:', error));
+        }
+
+        function populateAlbumEdit(id, title, releaseYear, artistId) {
+            document.getElementById('editAlbumId').value = id;
+            document.getElementById('editAlbumTitle').value = title;
+            document.getElementById('editAlbumYear').value = releaseYear;
+            document.getElementById('editAlbumArtistId').value = artistId;
+        }
+
+        function editAlbum() {
+            const id = document.getElementById('editAlbumId').value;
+            const title = document.getElementById('editAlbumTitle').value;
+            const releaseYear = parseInt(document.getElementById('editAlbumYear').value);
+            const artistId = parseInt(document.getElementById('editAlbumArtistId').value);
+
+            fetch('/albums/' + id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title, releaseYear: releaseYear, artistId: artistId })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Album updated:', data);
+                document.getElementById('editAlbumId').value = '';
+                document.getElementById('editAlbumTitle').value = '';
+                document.getElementById('editAlbumYear').value = '';
+                document.getElementById('editAlbumArtistId').value = '';
+                albumETag = null;
+                fetchAlbums();
+            })
+            .catch(error => console.error('Error updating album:', error));
+        }
+
+        //artist all functions
+
+        function fetchArtists() {
+            const headers = { 'Accept': 'application/json' };
+            if (artistETag) {
+                headers['If-None-Match'] = artistETag;
+            }
+
+            fetch(ARTIST_URL + '/artists', { method: 'GET', headers: headers })
+            .then(response => {
+                const statusDiv = document.getElementById('artistStatus');
+                if (response.status === 200) {
+                    artistETag = response.headers.get('ETag');
+                    statusDiv.textContent = 'Status: 200 OK — Fresh data loaded';
+                    statusDiv.className = 'statusMessage status200';
+                    return response.json();
+                } else if (response.status === 304) {
+                    statusDiv.textContent = 'Status: 304 Not Modified — Using cached data';
+                    statusDiv.className = 'statusMessage status304';
+                    return null;
+                } else {
+                    statusDiv.textContent = 'Error: ' + response.status;
+                    return null;
+                }
+            })
+            .then(data => {
+                if (data) { buildArtistTable(data); }
+            })
+            .catch(error => console.error('Error fetching artists:', error));
+        }
+
+        function buildArtistTable(artists) {
+            const tbody = document.getElementById('artistTableBody');
+            tbody.innerHTML = '';
+            artists.forEach(artist => {
+                const row = document.createElement('tr');
+                row.innerHTML =
+                    '<td>' + artist.artistId + '</td>' +
+                    '<td>' + artist.name + '</td>' +
+                    '<td>' + artist.genre + '</td>' +
+                    '<td>' + artist.country + '</td>' +
+                    '<td><button onclick="populateArtistEdit(' + artist.artistId + ', \'' + artist.name.replace(/'/g, "\\'") + '\', \'' + artist.genre.replace(/'/g, "\\'") + '\', \'' + artist.country.replace(/'/g, "\\'") + '\')">Edit</button></td>';
+                tbody.appendChild(row);
+            });
+        }
+
+        function addArtist() {
+            const name = document.getElementById('addArtistName').value;
+            const genre = document.getElementById('addArtistGenre').value;
+            const country = document.getElementById('addArtistCountry').value;
+
+            fetch(ARTIST_URL + '/artists', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, genre: genre, country: country })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Artist added:', data);
+                document.getElementById('addArtistName').value = '';
+                document.getElementById('addArtistGenre').value = '';
+                document.getElementById('addArtistCountry').value = '';
+                artistETag = null;
+                fetchArtists();
+            })
+            .catch(error => console.error('Error adding artist:', error));
+        }
+
+        function populateArtistEdit(id, name, genre, country) {
+            document.getElementById('editArtistId').value = id;
+            document.getElementById('editArtistName').value = name;
+            document.getElementById('editArtistGenre').value = genre;
+            document.getElementById('editArtistCountry').value = country;
+        }
+
+        function editArtist() {
+            const id = document.getElementById('editArtistId').value;
+            const name = document.getElementById('editArtistName').value;
+            const genre = document.getElementById('editArtistGenre').value;
+            const country = document.getElementById('editArtistCountry').value;
+
+            fetch(ARTIST_URL + '/artists/' + id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, genre: genre, country: country })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Artist updated:', data);
+                document.getElementById('editArtistId').value = '';
+                document.getElementById('editArtistName').value = '';
+                document.getElementById('editArtistGenre').value = '';
+                document.getElementById('editArtistCountry').value = '';
+                artistETag = null;
+                fetchArtists();
+            })
+            .catch(error => console.error('Error updating artist:', error));
+        }
+
+        //load on page start
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchAlbums();
+            fetchArtists();
+        });
+    </script>
+
+</body>
+</html>
