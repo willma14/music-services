@@ -9,7 +9,7 @@ public class ArtistClient {
 
     private final WebClient webClient;
 
-    public ArtistClient(@Value("${artist.service.url:http://localhost:8080}") String artistServiceUrl) {
+    public ArtistClient(@Value("${artist.service.url}") String artistServiceUrl) {
         this.webClient = WebClient.builder()
                 .baseUrl(artistServiceUrl)
                 .build();
